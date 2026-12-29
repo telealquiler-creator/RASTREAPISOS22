@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   GuideChecksMap,
+  GuideListingContext,
   RENTAL_GUIDES,
   RentalGuide,
   RentalGuideId,
@@ -26,7 +27,9 @@ import {
   getCombinedGuidesDownloadFilename,
   getGuideDownloadFilename,
   getGuideProgress,
-  getRentalGuideById,
+  getPropertyGuideTerms,
+  getTailoredRentalGuide,
+  getTailoredRentalGuides,
   loadGuideChecks,
   saveGuideChecks,
   toggleGuideCheck,
@@ -38,6 +41,7 @@ interface RentalGuideModalProps {
   onClose: () => void;
   locked?: boolean;
   onUpgradeClick?: () => void;
+  listingContext?: GuideListingContext | null;
 }
 
 const RP_LOGO_PATH = '/assets/aistudio/image_99db041c.png';
@@ -139,6 +143,7 @@ export function RentalGuideModal({
   onClose,
   locked = false,
   onUpgradeClick,
+  listingContext = null,
 }: RentalGuideModalProps) {
   const [checks, setChecks] = useState<GuideChecksMap>(() => loadGuideChecks());
   const [copiedScriptId, setCopiedScriptId] = useState<string | null>(null);
@@ -154,6 +159,26 @@ export function RentalGuideModal({
 
   useEffect(() => {
     if (!guideId) return;
+    if (listingContext?.price && listingContext.price > 0) {
+      setCalcRent(String(Math.round(listingContext.price)));
+      setCalcIncome(String(Math.ceil(listingContext.price / 0.35 / 50) * 50));
+    } else if (listingContext?.propertyType === 'Habitación') {
+      setCalcRent('450');
+      setCalcIncome('1400');
+    } else if (listingContext?.propertyType === 'Estudio') {
+      setCalcRent('750');
+      setCalcIncome('2200');
+    } else if (listingContext?.propertyType === 'Ático') {
+      setCalcRent('1200');
+      setCalcIncome('3500');
+    } else {
+      setCalcRent('1000');
+      setCalcIncome('3000');
+    }
+  }, [guideId, listingContext?.price, listingContext?.propertyType]);
+
+  useEffect(() => {
+    if (!guideId) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -163,7 +188,10 @@ export function RentalGuideModal({
 
   if (!guideId) return null;
 
-  const guide = getRentalGuideById(guideId);
+  const propertyType = listingContext?.propertyType ?? null;
+  const propertyTerms = propertyType ? getPropertyGuideTerms(propertyType) : null;
+  const tailoredGuides = getTailoredRentalGuides(propertyType);
+  const guide = getTailoredRentalGuide(guideId, propertyType);
   const accent = ACCENT_STYLES[guide.accent];
   const HeaderIcon = GUIDE_ICONS[guide.id];
   const progress = getGuideProgress(guide, checks);
@@ -208,7 +236,7 @@ export function RentalGuideModal({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = getGuideDownloadFilename(guide);
+      link.download = getGuideDownloadFilename(guide, propertyType);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -252,12 +280,12 @@ export function RentalGuideModal({
     setIsExporting(true);
     try {
       const logoSrc = await resolveEmbeddedLogoDataUrl();
-      const html = buildCombinedPrintableGuidesHtml(checks, logoSrc);
+      const html = buildCombinedPrintableGuidesHtml(checks, logoSrc, propertyType);
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = getCombinedGuidesDownloadFilename();
+      link.download = getCombinedGuidesDownloadFilename(propertyType);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -271,7 +299,7 @@ export function RentalGuideModal({
     setIsExporting(true);
     try {
       const logoSrc = await resolveEmbeddedLogoDataUrl();
-      const html = buildCombinedPrintableGuidesHtml(checks, logoSrc);
+      const html = buildCombinedPrintableGuidesHtml(checks, logoSrc, propertyType);
       const iframe = document.createElement('iframe');
       iframe.setAttribute('aria-hidden', 'true');
       iframe.style.position = 'fixed';
@@ -346,7 +374,7 @@ export function RentalGuideModal({
           </div>
 
           <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-5 sm:p-6">
-            {RENTAL_GUIDES.map((g) => {
+            {tailoredGuides.map((g) => {
               const Icon = GUIDE_ICONS[g.id];
               const isSelected = g.id === guide.id;
               return (
@@ -473,10 +501,14 @@ export function RentalGuideModal({
 
           <div className="min-w-0">
             <p
-              className={`inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase ${accent.headerTag}`}
+              className={`inline-flex flex-wrap items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase ${accent.headerTag}`}
             >
               <HeaderIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Guía práctica RastreaPisos · Lectura {guide.readingTime}</span>
+              <span>
+                Guía práctica RastreaPisos · Lectura {guide.readingTime}
+                {propertyTerms ? ` · Adaptada a ${propertyTerms.noun}` : ''}
+                {listingContext?.price ? ` (${listingContext.price} €/mes)` : ''}
+              </span>
             </p>
             <h2
               id="rental-guide-modal-title"
@@ -489,13 +521,13 @@ export function RentalGuideModal({
             </p>
           </div>
 
-          {/* Quick switcher across all 4 guides */}
+          {/* Quick switcher across all 5 guides */}
           <div
             role="tablist"
             aria-label="Cambiar de guía"
             className="mt-3.5 flex flex-wrap gap-1.5"
           >
-            {RENTAL_GUIDES.map((g) => {
+            {tailoredGuides.map((g) => {
               const Icon = GUIDE_ICONS[g.id];
               const isActive = g.id === guide.id;
               return (
@@ -578,7 +610,9 @@ export function RentalGuideModal({
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label className="block">
                       <span className="text-[11px] font-bold text-[#4c1d95] uppercase">
-                        Alquiler mensual (€)
+                        {propertyTerms
+                          ? `Alquiler mensual de ${propertyTerms.demo} (€)`
+                          : 'Alquiler mensual (€)'}
                       </span>
                       <input
                         type="number"

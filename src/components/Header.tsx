@@ -225,9 +225,9 @@ export function Header({
   return (
     <div className="sticky top-0 z-30">
       <header className="border-b border-[#e2e8f0] bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-3 sm:px-5 lg:gap-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-5 lg:gap-6">
           {/* Left group: Brand logo + Buscar */}
-          <div className="flex shrink-0 items-center gap-5">
+          <div className="flex shrink-0 items-center gap-3 sm:gap-5">
             <button
               type="button"
               onClick={() => handleSelect('buscar')}
@@ -237,7 +237,7 @@ export function Header({
               <img
                 src="/assets/aistudio/image_99db041c.png"
                 alt="RastreaPisos"
-                className="h-8 w-auto object-contain sm:h-9"
+                className="h-7 w-auto object-contain sm:h-9"
               />
             </button>
 
@@ -372,7 +372,7 @@ export function Header({
             )}
 
             {isAuthenticated ? (
-              <div className="flex items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-4">
                 <div className="relative" ref={dropdownRef}>
                   <button
                     type="button"
@@ -380,9 +380,10 @@ export function Header({
                     aria-expanded={menuOpen}
                     aria-haspopup="menu"
                     onClick={() => setMenuOpen((prev) => !prev)}
-                    className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-1 py-1 text-sm font-bold text-[#06143d] transition-colors hover:text-[#ff4d36] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2342]"
+                    className="flex items-center gap-1 whitespace-nowrap rounded-md px-1 py-1 text-[13px] font-bold text-[#06143d] transition-colors hover:text-[#ff4d36] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2342] sm:gap-1.5 sm:text-sm"
                   >
-                    <span>Mi cuenta</span>
+                    <span className="sm:hidden">Cuenta</span>
+                    <span className="hidden sm:inline">Mi cuenta</span>
                     {userInfo && (
                       <span
                         className={`inline-flex items-center whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold leading-none sm:text-[11px] ${
@@ -607,10 +608,10 @@ export function Header({
                   type="button"
                   onClick={onLogout}
                   aria-label="Cerrar sesión y salir"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d6dee8] bg-white px-3 text-xs font-bold text-[#0f2342] transition-colors hover:border-[#ff4d36] hover:text-[#ff4d36]"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d6dee8] bg-white px-2 text-xs font-bold text-[#0f2342] transition-colors hover:border-[#ff4d36] hover:text-[#ff4d36] sm:px-3"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  <span>Salir</span>
+                  <span className="hidden sm:inline">Salir</span>
                 </button>
               </div>
             ) : (

@@ -628,6 +628,793 @@ export function getRentalGuideById(id: RentalGuideId): RentalGuide {
   return RENTAL_GUIDES.find((g) => g.id === id) ?? RENTAL_GUIDES[0];
 }
 
+export type GuidePropertyType = 'Habitación' | 'Piso' | 'Estudio' | 'Ático';
+
+export interface GuideListingContext {
+  propertyType: GuidePropertyType;
+  price?: number;
+  reference?: string;
+  location?: string;
+}
+
+export interface PropertyGuideTerms {
+  propertyType: GuidePropertyType;
+  slug: string;
+  noun: string;
+  nounCap: string;
+  upper: string;
+  def: string;
+  indef: string;
+  indefUpper: string;
+  demo: string;
+  demoUpper: string;
+  plural: string;
+  isRoom: boolean;
+}
+
+export function getPropertyGuideTerms(
+  propertyType: GuidePropertyType
+): PropertyGuideTerms {
+  switch (propertyType) {
+    case 'Habitación':
+      return {
+        propertyType: 'Habitación',
+        slug: 'habitacion',
+        noun: 'habitación',
+        nounCap: 'Habitación',
+        upper: 'HABITACIÓN',
+        def: 'la habitación',
+        indef: 'una habitación',
+        indefUpper: 'UNA HABITACIÓN',
+        demo: 'esta habitación',
+        demoUpper: 'ESTA HABITACIÓN',
+        plural: 'habitaciones',
+        isRoom: true,
+      };
+    case 'Estudio':
+      return {
+        propertyType: 'Estudio',
+        slug: 'estudio',
+        noun: 'estudio',
+        nounCap: 'Estudio',
+        upper: 'ESTUDIO',
+        def: 'el estudio',
+        indef: 'un estudio',
+        indefUpper: 'UN ESTUDIO',
+        demo: 'este estudio',
+        demoUpper: 'ESTE ESTUDIO',
+        plural: 'estudios',
+        isRoom: false,
+      };
+    case 'Ático':
+      return {
+        propertyType: 'Ático',
+        slug: 'atico',
+        noun: 'ático',
+        nounCap: 'Ático',
+        upper: 'ÁTICO',
+        def: 'el ático',
+        indef: 'un ático',
+        indefUpper: 'UN ÁTICO',
+        demo: 'este ático',
+        demoUpper: 'ESTE ÁTICO',
+        plural: 'áticos',
+        isRoom: false,
+      };
+    case 'Piso':
+    default:
+      return {
+        propertyType: 'Piso',
+        slug: 'piso',
+        noun: 'piso',
+        nounCap: 'Piso',
+        upper: 'PISO',
+        def: 'el piso',
+        indef: 'un piso',
+        indefUpper: 'UN PISO',
+        demo: 'este piso',
+        demoUpper: 'ESTE PISO',
+        plural: 'pisos',
+        isRoom: false,
+      };
+  }
+}
+
+export function getTailoredRentalGuide(
+  guideId: RentalGuideId,
+  propertyType?: GuidePropertyType | null
+): RentalGuide {
+  if (!propertyType) return getRentalGuideById(guideId);
+  const t = getPropertyGuideTerms(propertyType);
+
+  if (guideId === 'anti-estafa') {
+    const isRoom = t.isRoom;
+    const isAttic = t.propertyType === 'Ático';
+    const isStudio = t.propertyType === 'Estudio';
+    return {
+      ...getRentalGuideById('anti-estafa'),
+      buttonLabel: `¡VER GUÍA PARA ALQUILAR ${t.indefUpper} SIN QUE TE ESTAFEN!`,
+      shortTitle: `Estafas (${t.noun})`,
+      title: `Guía para alquilar ${t.indef} sin que te estafen`,
+      subtitle: isRoom
+        ? 'Reglas claras para detectar habitaciones falsas, reservas trampa por Bizum y supuestos compañeros que no existen.'
+        : `Reglas claras para detectar ${t.plural} falsos, contratos trampa y cobros adelantados antes de firmar y soltar la fianza.`,
+      keyRule: isRoom
+        ? 'Regla de oro: nunca envíes ni 1 € (ni Bizum, ni fianza, ni "reserva") antes de entrar físicamente al piso compartido, ver la habitación exacta y comprobar quién subarrienda o es el dueño.'
+        : `Regla de oro: nunca envíes ni 1 € (ni Bizum, ni fianza, ni "reserva reembolsable") antes de entrar físicamente en ${t.def}, comprobar que la llave abre y confirmar que quien firma es el propietario real.`,
+      sections: [
+        {
+          heading: `Las 5 señales rojas en anuncios de ${t.plural}`,
+          points: [
+            {
+              title: isRoom
+                ? 'Precio demasiado bajo con gastos incluidos'
+                : `Precio muy por debajo de la media para ${t.indef}`,
+              detail: isRoom
+                ? 'Si en ese barrio las habitaciones rondan 420–550 € y te ofrecen una enorme por 280 € todo incluido, desconfía antes de escribir.'
+                : `Si en la zona ${t.plural} similares cuestan más de un 25 % arriba, suele ser gancho o anuncio falso. Compara siempre con el porcentaje de color de RastreaPisos.`,
+              tag: 'Alerta alta',
+            },
+            {
+              title: 'Dueño "en el extranjero" con envío de llaves',
+              detail:
+                'La excusa clásica: "Estoy fuera por trabajo y te mando las llaves por plataforma/mensajería si depositas la fianza". Es 100 % estafa.',
+              tag: 'Muy común',
+            },
+            {
+              title: 'Prisa artificial para pagar "ahora mismo"',
+              detail: isRoom
+                ? 'Mensajes tipo "tengo a otros 5 chicos esperando para hacer el Bizum esta tarde" buscan que pagues sin pisar la habitación.'
+                : `Frases como "hay 6 familias esperando para dar la señal hoy" buscan que firmes o transfieras sin comprobar la titularidad de ${t.def}.`,
+            },
+            {
+              title: `Foto del DNI antes de visitar ${t.def}`,
+              detail: `No envíes tu DNI limpio por WhatsApp antes de la visita. Si debes acreditarte más adelante, cruza una marca de agua: "SOLO PARA ALQUILER ${t.upper}" y la fecha.`,
+            },
+            {
+              title: isAttic
+                ? 'Fotos de terraza idílica sin vistas reales ni calle'
+                : isStudio
+                ? 'Fotos de estudio tipo hotel sin enseñar baño ni cocina reales'
+                : `Fotos de revista sin detalles reales de ${t.def}`,
+              detail:
+                'Pueden ser sacadas de pisos turísticos. Pregunta algo concreto que no salga en la foto (orientación, calentador, ruido o si da a patio interior).',
+            },
+          ],
+        },
+        {
+          heading: `Cómo comprobar en 60 segundos que ${t.def} es real`,
+          points: [
+            {
+              title: `Pide videollamada rápida dentro de ${t.def}`,
+              detail: isRoom
+                ? 'Quien vive o tiene llaves reales te enseña tu cuarto, las zonas comunes y la cerradura en 30 segundos.'
+                : isAttic
+                ? 'Pide que te enseñen la terraza, el acceso, la cocina y las vistas reales en 30 segundos.'
+                : `Quien tiene ${t.def} real puede mostrarte salón, cocina, baño y cerradura en 30 segundos. Quien estafa pondrá excusas.`,
+            },
+            {
+              title: isRoom
+                ? 'Comprueba quién tiene derecho a alquilar la habitación'
+                : 'Comprueba la titularidad antes de firmar y pagar',
+              detail: isRoom
+                ? 'Si te alquila otro inquilino, pide ver que su contrato permite subarrendar. Si es el dueño, comprueba su DNI y el recibo de IBI/comunidad.'
+                : `En el alquiler de ${t.indef}, puedes pedir ver recibo de IBI o Nota Simple (menos de 10 € en registradores.org) para confirmar que el dueño coincide con el contrato.`,
+            },
+            {
+              title: 'Paga siempre con rastro bancario',
+              detail: `Transferencia indicando concepto ("Fianza ${t.noun} + dirección + mes") o recibo firmado en el acto. Nunca criptomonedas ni envíos sin rastro.`,
+            },
+            {
+              title: `Haz fotos y vídeo de ${t.def} el día de entrada`,
+              detail: isRoom
+                ? 'Graba cama, colchón, escritorio, armario, ventana y zonas comunes el primer día para recuperar tu fianza sin discusiones.'
+                : isAttic
+                ? 'Graba paredes, electrodomésticos, contadores, toldos, desagües y suelo de la terraza el mismo día que recibas las llaves.'
+                : `Graba paredes, electrodomésticos, grifos, muebles y contadores de luz/agua/gas el mismo día que te entreguen las llaves de ${t.def}.`,
+            },
+          ],
+        },
+      ],
+      scripts: [
+        {
+          id: 'anti-estafa-reserva',
+          title: `Respuesta si te piden dinero antes de ver ${t.def}`,
+          context: 'Corta el intento de estafa con educación y firmeza.',
+          text: `Hola, gracias por responder. Por política personal no realizo ninguna reserva ni envío dinero antes de visitar ${t.def} en persona y revisar el contrato. Si te parece bien, coordinamos una visita esta semana y lo cerramos allí mismo. ¡Gracias!`,
+        },
+        {
+          id: 'anti-estafa-dni',
+          title: 'Respuesta si te piden foto del DNI demasiado pronto',
+          context: 'Protege tu documentación antes de conocer al dueño.',
+          text: `Hola, prefiero mostrarte mi documentación en persona el día de la visita de ${t.def} o enviarte una copia con marca de agua una vez confirmemos el contrato. Si quieres te cuento ahora mi situación laboral y solvencia. ¿Qué día te viene bien enseñár${isRoom ? 'mela' : 'melo'}?`,
+        },
+      ],
+      checklistTitle: `Checklist antes de pagar un euro por ${t.demo}`,
+      checklist: [
+        {
+          id: 'as-1',
+          label: `He entrado físicamente en ${t.def} y comprobado que la llave abre`,
+        },
+        {
+          id: 'as-2',
+          label: isRoom
+            ? 'He comprobado quién alquila (dueño o inquilino con permiso de subarriendo)'
+            : 'He verificado que el dueño del contrato coincide con la titularidad (DNI + IBI o Nota Simple)',
+        },
+        {
+          id: 'as-3',
+          label: isRoom
+            ? 'El contrato indica precio, gastos incluidos/aparte, fianza, convivencia y preaviso'
+            : `El contrato de ${t.noun} detalla renta, fianza legal, duración, suministros y garantías`,
+        },
+        {
+          id: 'as-4',
+          label: 'Tengo comprobante bancario o recibo firmado del pago',
+        },
+        {
+          id: 'as-5',
+          label: isAttic
+            ? 'He hecho fotos/vídeo del ático, la terraza y los contadores el día de entrada'
+            : `He hecho fotos/vídeo del estado de ${t.def} y contadores el día de entrada`,
+        },
+      ],
+    };
+  }
+
+  if (guideId === 'documentos') {
+    const isRoom = t.isRoom;
+    return {
+      ...getRentalGuideById('documentos'),
+      buttonLabel: `¡VER GUÍA DOCUMENTOS QUE TE PIDE EL PROPIETARIO DE ${t.indefUpper}!`,
+      shortTitle: `Docs (${t.noun})`,
+      title: `Documentos que te pide el propietario de ${t.indef}`,
+      subtitle: isRoom
+        ? 'Prepara tu carpeta ligera en PDF para responder en 10 segundos y quedarte la habitación antes que otros candidatos.'
+        : `Prepara tu "Carpeta de Inquilino" en un solo PDF para superar rápido el filtro del dueño o del seguro de impago de ${t.indef}.`,
+      keyRule: isRoom
+        ? 'Truco ganador: en habitaciones suele decidir el dueño o los compañeros en horas. Envía un único PDF claro con tu perfil, ingresos/aval y fecha de entrada.'
+        : `Truco ganador: en ${t.plural} completos suele haber seguro de impago. Llevar un único PDF (< 5 MB) con portada de 4 líneas y tus papeles con marca de agua te pone el primero de la lista.`,
+      sections: [
+        {
+          heading: isRoom
+            ? 'Qué te pedirán normalmente para una habitación'
+            : `Qué te pedirán para alquilar ${t.indef} completo`,
+          points: [
+            {
+              title: 'Trabajador/a por cuenta ajena',
+              detail: isRoom
+                ? 'DNI/NIE, contrato laboral (o justificante de empleo) y 2 últimas nóminas.'
+                : 'DNI/NIE, contrato indefinido (o temporal con antigüedad), 3 últimas nóminas y vida laboral actualizada (clave para el seguro de impago).',
+              tag: 'Más rápido',
+            },
+            {
+              title: 'Autónomo/a',
+              detail: isRoom
+                ? 'DNI/NIE, alta de autónomo o último trimestre y extracto sencillo de ingresos.'
+                : 'DNI/NIE, última Declaración de la Renta (Modelo 100), últimos trimestres de IVA/IRPF (303/130) y certificado de estar al corriente con Hacienda.',
+            },
+            {
+              title: isRoom ? 'Estudiante o prácticas' : 'Pareja o compañeros solidarios',
+              detail: isRoom
+                ? 'Matrícula del curso o carta de prácticas, DNI/NIE y aval de padres/tutores (con sus 2 últimas nóminas) o beca.'
+                : `Si alquiláis ${t.def} entre varios titulares, reunid las nóminas, contratos y DNI de todos en el mismo PDF para sumar solvencia.`,
+              tag: isRoom ? 'Muy habitual' : 'Suma ingresos',
+            },
+            {
+              title: 'Sin nómina española aún',
+              detail: isRoom
+                ? 'Pasaporte/NIE, matrícula o carta laboral, y justificante de ahorros o transferencia familiar.'
+                : 'Pasaporte/NIE, carta de oferta laboral traducida, extracto de ahorros amplios, referencias de alquiler anterior y posible aval bancario o familiar.',
+            },
+          ],
+        },
+        {
+          heading: 'Cómo proteger y presentar tus papeles',
+          points: [
+            {
+              title: 'Marca de agua siempre en el DNI',
+              detail: `Escribe en diagonal sobre la copia en blanco y negro: "Solo alquiler ${t.noun} · fecha". Nadie podrá reutilizar tu identidad.`,
+            },
+            {
+              title: 'Un único PDF ordenado (nunca 9 fotos sueltas)',
+              detail: `Guárdalo como "Candidatura_${t.nounCap}_TuNombre.pdf". Transmite seriedad desde el primer segundo.`,
+            },
+            {
+              title: 'Portada de 4 líneas al inicio',
+              detail: isRoom
+                ? 'Nombre, edad, ocupación, horarios aproximados, no fumador/a, fecha de entrada y estancia prevista.'
+                : 'Nombre(s), ocupación(es), ingresos netos totales (contando 14 pagas ÷ 12), fecha de entrada y duración mínima prevista.',
+            },
+          ],
+        },
+      ],
+      scripts: [
+        {
+          id: 'docs-carpeta',
+          title: `Mensaje para ofrecer tu carpeta de solvencia para ${t.def}`,
+          context: 'Ideal justo después de que el dueño te conteste.',
+          text: isRoom
+            ? '¡Genial! Para ponértelo fácil, ya tengo lista mi carpeta en PDF con identificación y justificante de ingresos/estudios. Te la puedo enseñar en la visita o enviarla por correo, como prefieras. ¿Qué día te viene bien?'
+            : `¡Genial! Para agilizar el estudio de ${t.def}, ya tengo preparada la carpeta completa de documentación en un solo PDF (DNI, contrato, últimas nóminas y vida laboral). Te la envío por correo o la llevo a la visita, como prefieras. ¿Cuándo podrías enseñár${t.noun === 'habitación' ? 'mela' : 'melo'}?`,
+        },
+      ],
+      checklistTitle: `Tu carpeta lista para conseguir ${t.demo}`,
+      checklist: [
+        {
+          id: 'doc-1',
+          label: 'DNI / NIE / Pasaporte vigente en blanco y negro con marca de agua',
+        },
+        {
+          id: 'doc-2',
+          label: isRoom
+            ? 'Contrato laboral, matrícula de estudios o justificante de beca/prácticas'
+            : 'Contrato laboral de cada titular o última Renta si eres autónomo/a',
+        },
+        {
+          id: 'doc-3',
+          label: isRoom
+            ? 'Últimas 2 nóminas o aval de padres/tutores'
+            : 'Últimas 3 nóminas (de todos los titulares) o extracto de ahorros/aval',
+        },
+        {
+          id: 'doc-4',
+          label: isRoom
+            ? 'Breve presentación de hábitos de convivencia (horarios, limpieza, silencio)'
+            : 'Vida laboral actualizada o carta de recomendación de anterior casero',
+          hint: 'Te diferencia al instante del resto de candidatos.',
+        },
+        {
+          id: 'doc-5',
+          label: 'Todo unido en un único PDF de menos de 5 MB',
+        },
+      ],
+    };
+  }
+
+  if (guideId === 'encontrar-habitacion') {
+    const isRoom = t.isRoom;
+    const isAttic = t.propertyType === 'Ático';
+    const isStudio = t.propertyType === 'Estudio';
+    return {
+      ...getRentalGuideById('encontrar-habitacion'),
+      buttonLabel: `GUÍA CÓMO ENCONTRAR ${t.indefUpper} DE ALQUILER ¡SIN MORIR EN EL INTENTO!`,
+      shortTitle: `Encontrar ${t.noun}`,
+      title: `Cómo encontrar ${t.indef} ¡sin morir en el intento!`,
+      subtitle: isRoom
+        ? 'Método realista para conseguir visitas rápido cuando cada habitación buena recibe 40 mensajes en la primera hora.'
+        : `Estrategia práctica para adelantarte y conseguir llaves de ${t.indef} cuando los buenos anuncios vuelan en pocas horas.`,
+      keyRule: isRoom
+        ? 'No gana quien manda más mensajes, gana quien escribe primero, encaja en la convivencia y puede visitar hoy o mañana.'
+        : `En ${t.plural} de particulares gana quien escribe primero con perfil solvente claro, documentación lista y disponibilidad real para visitar esta semana.`,
+      sections: [
+        {
+          heading: `Plan práctico en 4 pasos para conseguir ${t.indef}`,
+          points: [
+            {
+              title: '1. Prioriza anuncios recién publicados y particulares',
+              detail:
+                'Filtra por fecha reciente para escribir en las primeras horas. Usa el color de precio de RastreaPisos para detectar al vuelo los que están en rango verde o azul.',
+              tag: 'Clave #1',
+            },
+            {
+              title: '2. Primer mensaje corto, humano y completo',
+              detail: isRoom
+                ? 'Di en 4 líneas quién eres, si trabajas o estudias, tu estancia, que cuidas la convivencia y cuándo puedes verla.'
+                : `Di en 4 líneas quiénes vais a vivir en ${t.def}, ocupación e ingresos estables, duración prevista y que tienes carpeta de documentación lista.`,
+            },
+            {
+              title: '3. Seguimiento único y sin saturarte',
+              detail:
+                'Si en 24 h no responden, envía un recordatorio amable a las 10:30 o 18:30. Si sigue sin respuesta, marca "No contesta" y pasa al siguiente.',
+            },
+            {
+              title: '4. Convierte la visita en un "sí" rápido',
+              detail: isRoom
+                ? 'Pregunta por convivencia (horarios, visitas, reparto de gastos y limpieza) y muestra interés claro si encaja contigo.'
+                : isAttic
+                ? 'Revisa presión de agua, caldera/aire, aislamiento térmico, toldos y desagües de la terraza, y pregunta si comunidad e IBI están incluidos.'
+                : isStudio
+                ? 'Revisa ventilación, aislamiento acústico, consumo eléctrico, capacidad de almacenaje y si los gastos de comunidad van incluidos.'
+                : 'Revisa presión de agua, caldera/aire, ventanas, electrodomésticos y suministros, y pregunta qué incluye exactamente la renta (comunidad, IBI, basura).',
+            },
+          ],
+        },
+        {
+          heading: `Errores que te hacen perder buenos ${t.plural}`,
+          points: [
+            {
+              title: 'Esperar a que baje el precio en buena zona',
+              detail: `Cuando ${t.indef} sale en rango verde o azul en una zona con demanda, esperar 24 horas suele significar perder la visita.`,
+            },
+            {
+              title: 'No calcular el coste mensual real con gastos',
+              detail: isRoom
+                ? 'Pregunta siempre si luz, agua, gas, wifi y limpieza van incluidos o cuánto se paga de media.'
+                : 'Suma al alquiler los suministros (luz, agua, gas, internet) y confirma si la comunidad, basuras o garaje van aparte.',
+            },
+            {
+              title: 'Ocultar datos básicos desde el inicio',
+              detail: isRoom
+                ? 'Aclara desde el primer día si teletrabajas, tienes pareja que visita o traes mascota. Ahorrarás visitas inútiles.'
+                : 'Indica con sinceridad cuántas personas viviréis, si hay mascotas y tu fecha exacta de entrada para ganar confianza inmediata.',
+            },
+          ],
+        },
+      ],
+      scripts: [
+        {
+          id: 'hab-primer-contacto',
+          title: `Primer mensaje optimizado para ${t.indef}`,
+          context: 'Pensado para leerse entero en la pantalla del móvil.',
+          text: isRoom
+            ? 'Hola [Nombre], soy [Tu nombre], tengo [edad] años y trabajo/estudio de [profesión/estudios]. Me interesa mucho la habitación de [barrio] para entrar en [fecha] y quedarme [duración]. Soy persona tranquila, limpia, no fumadora y con solvencia demostrable. ¿Sigue libre? Me adapto para verla esta semana. ¡Gracias!'
+            : `Hola [Nombre], soy [Tu nombre], me interesa mucho ${t.def} de [barrio]. Somos [1 persona / pareja / familia] con empleo estable ([profesión]) e ingresos demostrables, no fumadores y buscando larga estancia desde [fecha]. Tengo carpeta de documentación lista. ¿Cuándo podríamos visitar${t.noun === 'habitación' ? 'la' : 'lo'}? ¡Gracias!`,
+        },
+        {
+          id: 'hab-seguimiento',
+          title: 'Recordatorio educado tras 24 h sin respuesta',
+          context: 'Rescata anuncios donde tu primer mensaje quedó enterrado.',
+          text: `Hola [Nombre], te escribo solo para confirmar si sigue disponible ${t.def} de [barrio]. Sigo muy interesado/a, tengo la documentación preparada y disponibilidad para visitar esta semana. ¡Un saludo!`,
+        },
+      ],
+      checklistTitle: `Rutina rápida para encontrar ${t.demo}`,
+      checklist: [
+        {
+          id: 'hab-1',
+          label: `Tengo filtrada mi zona, precio máximo real (con gastos) y anuncios recientes de ${t.plural}`,
+        },
+        {
+          id: 'hab-2',
+          label: `Tengo lista mi presentación personalizada para ${t.def} (sin corchetes)`,
+        },
+        {
+          id: 'hab-3',
+          label: `Marco cada anuncio como Contactado, No contesta o Descartado para no repetir`,
+        },
+        {
+          id: 'hab-4',
+          label: isRoom
+            ? 'Llevo apuntadas mis preguntas (gastos, fianza, convivencia, empadronamiento)'
+            : isAttic
+            ? 'Llevo apuntadas mis preguntas (comunidad, IBI, terraza, climatización, suministros)'
+            : 'Llevo apuntadas mis preguntas (comunidad, IBI, suministros, fianza, duración LAU)',
+        },
+      ],
+    };
+  }
+
+  if (guideId === 'motivos-rechazo') {
+    const isRoom = t.isRoom;
+    return {
+      ...getRentalGuideById('motivos-rechazo'),
+      buttonLabel: `VER GUÍA MOTIVOS POR LOS QUE NO ALQUILAN ${t.def.toUpperCase()} ¡Y SOLUCIONES!`,
+      shortTitle: `Motivos (${t.noun})`,
+      title: `Por qué no te alquilan ${t.def} ¡y soluciones!`,
+      subtitle: isRoom
+        ? 'Qué frena a un propietario o a los compañeros de piso antes de decir "sí" y cómo despejar dudas desde el primer mensaje.'
+        : `Los miedos reales que frenan al propietario de ${t.indef} antes de decir "sí" y cómo darle tranquilidad total.`,
+      keyRule: isRoom
+        ? 'En una habitación compartida el dueño no solo mira tu sueldo: busca buena convivencia, limpieza y cero conflictos.'
+        : `El propietario de ${t.indef} no busca al inquilino perfecto: busca a quien le garantice puntualidad en el pago, cuidado de la vivienda y cero problemas.`,
+      sections: [
+        {
+          heading: `Qué piensa el propietario de ${t.def} cuando descarta`,
+          points: [
+            {
+              title: 'Miedo al impago o ingresos justos',
+              detail: isRoom
+                ? 'Aunque sea una cuota más baja, esperan estabilidad clara (nómina, beca o aval familiar).'
+                : `En ${t.plural} completos casi siempre aplican la regla del 35–40 % de ingresos netos (y muchos contratan seguro de impago).`,
+            },
+            {
+              title: isRoom ? 'Incertidumbre sobre la convivencia' : 'Temor al cuidado del inmueble y vecinos',
+              detail: isRoom
+                ? 'Temen ruidos, fiestas, discusiones por limpieza o visitas constantes.'
+                : `Temen desperfectos, quejas vecinales o estancias muy cortas que les obliguen a volver a buscar inquilino para ${t.def}.`,
+            },
+            {
+              title: 'Mensajes impersonales o sin datos clave',
+              detail:
+                'Cuando reciben decenas de "¿Info?" o "¿Disponible?", contestan primero a los 3 que se presentan con claridad.',
+            },
+          ],
+        },
+      ],
+      comparisons: {
+        heading: `Motivo real en ${t.plural} → Solución que funciona`,
+        rows: [
+          {
+            problem: '"No tienes contrato indefinido / llevas poco tiempo"',
+            solution:
+              'Presenta aval familiar solvente, vida laboral previa que demuestre continuidad o propone 1–2 meses de garantía adicional legal.',
+          },
+          {
+            problem: isRoom
+              ? '"Me da miedo que haya problemas con los compañeros"'
+              : '"Busco alguien muy serio que cuide bien el inmueble"',
+            solution: isRoom
+              ? 'Destaca tu trato tranquilo, turnos de limpieza, respeto a los horarios de descanso y buena comunicación.'
+              : 'Muestra tu cuidado por la vivienda, menciona referencias de anteriores caseros y que buscas estabilidad sin dar problemas.',
+          },
+          {
+            problem: '"Prefiero alquilar para larga estancia"',
+            solution:
+              'Aclara tu fecha exacta de entrada y compromiso mínimo real (6–12 meses o más).',
+          },
+          {
+            problem: '"Tu mensaje era demasiado corto o demasiado vago"',
+            solution:
+              'Usa 4 frases claras: nombre + ocupación + estabilidad/duración + disponibilidad para visita.',
+          },
+          {
+            problem: '"Pidieron rebaja antes de verlo"',
+            solution: `Nunca regatees en el primer WhatsApp. Primero demuestra encaje con ${t.def} y solvencia.`,
+          },
+        ],
+      },
+      scripts: [
+        {
+          id: 'motivos-solvencia',
+          title: `Respuesta si dudan antes de enseñarte ${t.def}`,
+          context: 'Convierte una objeción en confianza inmediata.',
+          text: `Entiendo perfectamente tu precaución con ${t.def}, es lógico buscar tranquilidad. Aunque mi contrato actual es [temporal / reciente], tengo ingresos estables y ahorros demostrables; además cuento con respaldo/aval de [familiar] si te da mayor seguridad. ¿Revisamos la documentación sin compromiso?`,
+        },
+      ],
+      checklistTitle: `Repaso rápido antes de escribir por ${t.demo}`,
+      checklist: [
+        {
+          id: 'mr-1',
+          label: 'Mi mensaje incluye ocupación, estabilidad/duración y disponibilidad de visita',
+        },
+        {
+          id: 'mr-2',
+          label: 'Tengo un "plan B" preparado (aval familiar, ahorros o referencias)',
+        },
+        {
+          id: 'mr-3',
+          label: 'Cuido el tono: cercano, respetuoso, puntual y sin faltas',
+        },
+        {
+          id: 'mr-4',
+          label: `No pido rebaja antes de haber visto ${t.def} en persona`,
+        },
+      ],
+    };
+  }
+
+  // cuanto-ganar
+  const isRoom = t.isRoom;
+  const tablePoints: GuidePoint[] = isRoom
+    ? [
+        {
+          title: 'Habitación de 350 €/mes',
+          detail:
+            'Seguro / filtro estricto (35 %): ~1.000 € netos/mes · Particular flexible (40 %): ~875 € netos/mes.',
+          tag: 'Habitación',
+        },
+        {
+          title: 'Habitación de 450 €/mes',
+          detail:
+            'Seguro / filtro estricto (35 %): ~1.286 € netos/mes · Particular flexible (40 %): ~1.125 € netos/mes.',
+          tag: 'Habitación',
+        },
+        {
+          title: 'Habitación de 550 €/mes',
+          detail:
+            'Seguro / filtro estricto (35 %): ~1.572 € netos/mes · Particular flexible (40 %): ~1.375 € netos/mes.',
+          tag: 'Habitación',
+        },
+        {
+          title: 'Habitación de 650 €/mes',
+          detail:
+            'Seguro / filtro estricto (35 %): ~1.858 € netos/mes · Particular flexible (40 %): ~1.625 € netos/mes.',
+          tag: 'Habitación',
+        },
+      ]
+    : t.propertyType === 'Estudio'
+    ? [
+        {
+          title: 'Estudio de 600 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~1.715 € netos/mes · Particular flexible (40 %): ~1.500 € netos/mes.',
+          tag: 'Estudio',
+        },
+        {
+          title: 'Estudio de 750 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~2.143 € netos/mes · Particular flexible (40 %): ~1.875 € netos/mes.',
+          tag: 'Estudio',
+        },
+        {
+          title: 'Estudio de 900 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~2.572 € netos/mes · Particular flexible (40 %): ~2.250 € netos/mes.',
+          tag: 'Estudio',
+        },
+        {
+          title: 'Estudio de 1.100 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~3.143 € netos/mes · Particular flexible (40 %): ~2.750 € netos/mes (individual o pareja).',
+          tag: 'Estudio',
+        },
+      ]
+    : t.propertyType === 'Ático'
+    ? [
+        {
+          title: 'Ático de 900 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~2.572 € netos/mes · Particular flexible (40 %): ~2.250 € netos/mes.',
+          tag: 'Ático',
+        },
+        {
+          title: 'Ático de 1.200 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~3.429 € netos/mes · Particular flexible (40 %): ~3.000 € netos/mes entre titulares.',
+          tag: 'Ático',
+        },
+        {
+          title: 'Ático de 1.500 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~4.286 € netos/mes · Particular flexible (40 %): ~3.750 € netos/mes entre titulares.',
+          tag: 'Ático',
+        },
+        {
+          title: 'Ático de 1.800 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~5.143 € netos/mes · Particular flexible (40 %): ~4.500 € netos/mes entre titulares.',
+          tag: 'Ático',
+        },
+      ]
+    : [
+        {
+          title: 'Piso de 800 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~2.286 € netos/mes · Particular flexible (40 %): ~2.000 € netos/mes.',
+          tag: 'Piso',
+        },
+        {
+          title: 'Piso de 1.000 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~2.858 € netos/mes · Particular flexible (40 %): ~2.500 € netos/mes sumando titulares.',
+          tag: 'Piso',
+        },
+        {
+          title: 'Piso de 1.200 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~3.429 € netos/mes · Particular flexible (40 %): ~3.000 € netos/mes sumando titulares.',
+          tag: 'Piso',
+        },
+        {
+          title: 'Piso de 1.500 €/mes',
+          detail:
+            'Seguro de impago (35 %): ~4.286 € netos/mes · Particular flexible (40 %): ~3.750 € netos/mes sumando titulares.',
+          tag: 'Piso',
+        },
+      ];
+
+  return {
+    ...getRentalGuideById('cuanto-ganar'),
+    buttonLabel: `GUÍA ¿CUÁNTO TIENES QUE GANAR PARA ALQUILAR ${t.demoUpper}?`,
+    shortTitle: `Cuánto ganar (${t.noun})`,
+    title: `¿Cuánto tienes que ganar para alquilar ${t.demo}?`,
+    subtitle: isRoom
+      ? 'Las cuentas reales del 35 % y 40 % para habitaciones en España, con calculadora y soluciones si estudias o vas justo.'
+      : `Las cuentas exactas del 35 % y 40 % que usan los seguros de impago y propietarios particulares para ${t.indef}, con calculadora.`,
+    keyRule: isRoom
+      ? 'Regla práctica en habitaciones: intenta que la cuota (más gastos) no supere el 35–40 % de tus ingresos netos mensuales, o refuerza con aval de padres/tutores si eres estudiante.'
+      : `Regla real para ${t.indef} en España: la cuota no debería superar el 35 % de los ingresos netos totales (seguro de impago) ni el 40 % (particular flexible). Eso equivale a ganar entre 2,5 y 3 veces la renta.`,
+    sections: [
+      {
+        heading: `Tabla rápida para ${t.plural} según la renta mensual`,
+        points: tablePoints,
+      },
+      {
+        heading: `Qué suma como ingreso válido para ${t.demo}`,
+        points: [
+          {
+            title: 'Tus 14 pagas prorrateadas SÍ suben tu ratio',
+            detail:
+              'Si cobras 1.200 € en 14 pagas, tu media mensual real es 1.400 € netos/mes (1.200 × 14 ÷ 12). Muéstralo siempre así.',
+            tag: 'Truco clave',
+          },
+          {
+            title: isRoom
+              ? 'Becas, ahorros y aval de padres'
+              : 'Suma de pareja o compañeros solidarios',
+            detail: isRoom
+              ? 'En habitaciones los propietarios suelen aceptar beca oficial, contrato de prácticas o el aval solidario de un familiar.'
+              : `Si firmáis ${t.def} entre dos o más titulares solidarios, el propietario y el seguro suman todos vuestros ingresos netos.`,
+          },
+          {
+            title: 'Autónomos y pensiones acreditadas',
+            detail:
+              'Se acepta rendimiento neto acreditado (Renta, trimestres 303/130, certificado oficial). El dinero en efectivo sin declarar no computa.',
+          },
+          {
+            title: 'Antigüedad laboral',
+            detail:
+              'Los seguros suelen valorar contrato indefinido o más de 1 año en la empresa/sector. Si eres reciente, lleva un aval listo.',
+          },
+        ],
+      },
+    ],
+    comparisons: {
+      heading: `Si todavía no llegas al mínimo para ${t.demo} → Solución`,
+      rows: [
+        {
+          problem: 'Cobras en 14 pagas y tu nómina mensual parece corta',
+          solution:
+            'Indica el neto anual ÷ 12 y adjunta contrato o certificado de retenciones.',
+        },
+        {
+          problem: isRoom
+            ? 'Eres estudiante o tienes primer contrato'
+            : `No llegas tú solo al 35 % de ${t.demo}`,
+          solution: isRoom
+            ? 'Aporta aval solidario de padres/tutores con sus 2 últimas nóminas o justificante de beca/ahorros.'
+            : `Firma como cotitulares con pareja/compañero solvente o busca ${t.indef} en rango verde más cómodo.`,
+        },
+        {
+          problem: 'Contrato temporal o poco tiempo en el puesto',
+          solution:
+            'Ofrece avalista familiar solvente o plantea 1–2 meses de garantía adicional legal.',
+        },
+        {
+          problem: 'Eres autónomo y tus ingresos varían cada mes',
+          solution:
+            'Acompaña la Renta con 6 meses de extractos recurrentes y certificados al corriente.',
+        },
+      ],
+    },
+    scripts: [
+      {
+        id: 'cg-s1',
+        title: `Cómo aclarar tus 14 pagas para ${t.demo}`,
+        context: 'Sube tu capacidad mensual un 16 % de forma 100 % real.',
+        text: `Hola [Nombre], para que te resulte fácil valorarlo para ${t.def}: en mi nómina mensual figuran [X] €, pero tengo 14 pagas anuales, así que mi ingreso neto medio es de [X×14÷12] €/mes. El alquiler representa solo el [Y] % de mis ingresos. Puedo enviarte contrato y nóminas cuando quieras.`,
+      },
+      {
+        id: 'cg-s2',
+        title: `Cómo ofrecer aval o garantía para ${t.demo}`,
+        context: 'Convierte un posible rechazo en una visita confirmada.',
+        text: `Hola [Nombre], con mi nómina actual voy un poco justo respecto al criterio habitual del seguro para ${t.def}, pero cuento con ahorros demostrables y aval familiar solvente para darte total tranquilidad. ¿Te parece si revisamos la documentación y confirmamos visita?`,
+      },
+    ],
+    checklistTitle: `Prepara tu solvencia para ${t.demo}`,
+    checklist: [
+      {
+        id: 'cg-1',
+        label: 'He calculado mi ingreso neto real mensual (incluyendo pagas extra ÷ 12)',
+      },
+      {
+        id: 'cg-2',
+        label: `La renta de ${t.demo} no supera el 35–40 % de mis ingresos netos (o de los titulares)`,
+      },
+      {
+        id: 'cg-3',
+        label: isRoom
+          ? 'He comprobado si luz, agua, gas, internet y limpieza van incluidos'
+          : 'También he sumado suministros (luz, agua, gas, internet) y gastos de comunidad si van aparte',
+      },
+      {
+        id: 'cg-4',
+        label: 'Si voy justo o tengo contrato reciente, tengo preparado aval familiar o ahorros',
+      },
+      {
+        id: 'cg-5',
+        label: 'No miento ni altero cifras: presento datos claros y comprobables',
+      },
+    ],
+  };
+}
+
+export function getTailoredRentalGuides(
+  propertyType?: GuidePropertyType | null
+): RentalGuide[] {
+  return RENTAL_GUIDES.map((g) => getTailoredRentalGuide(g.id, propertyType));
+}
+
 export type GuideChecksMap = Record<string, boolean>;
 
 export function loadGuideChecks(): GuideChecksMap {
@@ -689,8 +1476,14 @@ function escapeHtml(raw: string): string {
     .replaceAll("'", '&#39;');
 }
 
-export function getGuideDownloadFilename(guide: RentalGuide): string {
-  return `RastreaPisos-Guia-${guide.id}.html`;
+export function getGuideDownloadFilename(
+  guide: RentalGuide,
+  propertyType?: GuidePropertyType | null
+): string {
+  const slugSuffix = propertyType
+    ? `-${getPropertyGuideTerms(propertyType).slug}`
+    : '';
+  return `RastreaPisos-Guia-${guide.id}${slugSuffix}.html`;
 }
 
 export function buildPrintableGuideHtml(
@@ -1121,14 +1914,22 @@ export function buildPrintableGuideHtml(
 </html>`;
 }
 
-export function getCombinedGuidesDownloadFilename(): string {
-  return `RastreaPisos-${RENTAL_GUIDES.length}-Guias-Premium.html`;
+export function getCombinedGuidesDownloadFilename(
+  propertyType?: GuidePropertyType | null
+): string {
+  const slugSuffix = propertyType
+    ? `-${getPropertyGuideTerms(propertyType).slug}`
+    : '';
+  return `RastreaPisos-${RENTAL_GUIDES.length}-Guias-Premium${slugSuffix}.html`;
 }
 
 export function buildCombinedPrintableGuidesHtml(
   checks: GuideChecksMap,
-  logoSrc: string
+  logoSrc: string,
+  propertyType?: GuidePropertyType | null
 ): string {
+  const guides = getTailoredRentalGuides(propertyType);
+  const terms = propertyType ? getPropertyGuideTerms(propertyType) : null;
   const safeLogo = escapeHtml(logoSrc);
   const generatedDate = new Date().toLocaleDateString('es-ES');
   const miniLogoStamp = `<span class="rp-stamp"><img src="${safeLogo}" alt="RastreaPisos" class="rp-stamp-img" /></span>`;
@@ -1151,12 +1952,12 @@ export function buildCombinedPrintableGuidesHtml(
     )
     .join('');
 
-  const tocHtml = RENTAL_GUIDES.map(
+  const tocHtml = guides.map(
     (g, idx) =>
       `<li><a href="#guia-${escapeHtml(g.id)}"><strong>${idx + 1}. ${escapeHtml(g.title)}</strong><span>${escapeHtml(g.readingTime)}</span></a></li>`
   ).join('');
 
-  const guidesBlocksHtml = RENTAL_GUIDES.map((guide, idx) => {
+  const guidesBlocksHtml = guides.map((guide, idx) => {
     const colors = accentHex[guide.accent];
     const progress = getGuideProgress(guide, checks);
 
@@ -1287,7 +2088,7 @@ export function buildCombinedPrintableGuidesHtml(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RastreaPisos — Pack completo: ${RENTAL_GUIDES.length} Guías Premium de Alquiler</title>
+  <title>RastreaPisos — Pack completo: ${guides.length} Guías Premium de Alquiler${terms ? ` (${escapeHtml(terms.nounCap)})` : ''}</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -1493,8 +2294,8 @@ export function buildCombinedPrintableGuidesHtml(
     </div>
     <section class="cover">
       <p class="hero-kicker">RastreaPisos · Material exclusivo Usuarios Premium · ${escapeHtml(generatedDate)}</p>
-      <h1>Pack completo: ${RENTAL_GUIDES.length} guías prácticas de alquiler</h1>
-      <p>Todo lo que necesitas para alquilar sin estafas, preparar tus documentos, conseguir habitación rápido, saber cuánto necesitas ganar y convencer a cualquier propietario particular.</p>
+      <h1>Pack completo: ${guides.length} guías prácticas de alquiler${terms ? ` para ${escapeHtml(terms.noun)}` : ''}</h1>
+      <p>${terms ? escapeHtml(`Todo lo que necesitas para alquilar ${terms.indef} sin estafas, preparar tus documentos, conseguir visitas rápido, saber cuánto tienes que ganar y convencer a cualquier propietario particular.`) : 'Todo lo que necesitas para alquilar sin estafas, preparar tus documentos, conseguir habitación rápido, saber cuánto necesitas ganar y convencer a cualquier propietario particular.'}</p>
     </section>
     <nav class="toc">
       <h2>Índice rápido</h2>

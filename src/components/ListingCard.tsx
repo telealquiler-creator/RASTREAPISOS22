@@ -62,7 +62,12 @@ import {
   openVerifierWhatsAppTab,
 } from '../lib/verifierActions';
 import { buildTopRankedIcebreakerPreviews } from '../lib/whatsappTemplates';
-import { RENTAL_GUIDES, RentalGuide, RentalGuideId } from '../lib/rentalGuides';
+import {
+  type GuideListingContext,
+  type RentalGuide,
+  type RentalGuideId,
+  getTailoredRentalGuides,
+} from '../lib/rentalGuides';
 import { RentalGuideModal } from './RentalGuideModal';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
@@ -121,8 +126,8 @@ interface ListingCardProps {
   scheduledVisit?: ScheduledVisit | null;
   onScheduleVisit?: (listing: PropertyListing) => void;
   showRentalGuides?: boolean;
-  onOpenRentalGuide?: (guideId: RentalGuideId) => void;
-  onLockedGuideClick?: (guideId: RentalGuideId) => void;
+  onOpenRentalGuide?: (guideId: RentalGuideId, context?: GuideListingContext) => void;
+  onLockedGuideClick?: (guideId: RentalGuideId, context?: GuideListingContext) => void;
   onVerifyListing?: (
     listing: PropertyListing,
     meta?: { waBlocked: boolean; alreadyOpenedTabs?: boolean }
@@ -447,17 +452,25 @@ export function ListingCard({
       ? 'bg-[#ff4d36] hover:bg-[#e63e28]'
       : 'bg-[#06143d] hover:bg-[#102766]';
 
+  const guideContext: GuideListingContext = {
+    propertyType: listing.type,
+    price: listing.price,
+    reference: rastreaRef,
+    location: listing.neighborhood || listing.city,
+  };
+  const tailoredGuides = getTailoredRentalGuides(listing.type);
+
   const handleOpenGuideButton = (guideId: RentalGuideId) => {
     if (!showRentalGuides) {
       if (onLockedGuideClick) {
-        onLockedGuideClick(guideId);
+        onLockedGuideClick(guideId, guideContext);
       } else {
         setActiveGuideId(guideId);
       }
       return;
     }
     if (onOpenRentalGuide) {
-      onOpenRentalGuide(guideId);
+      onOpenRentalGuide(guideId, guideContext);
     } else {
       setActiveGuideId(guideId);
     }
@@ -470,21 +483,21 @@ export function ListingCard({
       className={`rounded-xl border p-4 transition-colors duration-150 hover:shadow-sm sm:p-5 ${cardSurfaceClass}`}
     >
       {/* Top row: Type + availability + favorite heart button */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span
             data-tour="listing-type-badge"
-            className={`inline-block rounded px-2.5 py-1 text-xs font-bold ${
+            className={`inline-flex h-10 shrink-0 items-center justify-center rounded-lg border px-4 text-xs font-extrabold tracking-wide sm:text-[13px] ${
               isManagedDark
-                ? 'bg-white/15 text-[#ffd2cc]'
-                : 'bg-[#fff0ee] text-[#ff4d36]'
+                ? 'border-white/30 bg-white/15 text-[#ffd2cc]'
+                : 'border-[#ffcdc6] bg-[#fff0ee] text-[#ff4d36]'
             }`}
           >
             {listing.type}
           </span>
           {isNewToday && (
             <span
-              className={`inline-block rounded px-2.5 py-1 text-xs font-bold tracking-wide ${
+              className={`inline-flex h-10 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-bold tracking-wide ${
                 isManagedDark
                   ? 'bg-emerald-500/25 text-emerald-200'
                   : 'bg-[#e6f7ef] text-[#0b7a4b]'
@@ -495,7 +508,7 @@ export function ListingCard({
           )}
           {isUnlockedIndividually && (
             <span
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-bold tracking-wide ${
+              className={`inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg px-3 text-xs font-bold tracking-wide ${
                 isManagedDark
                   ? 'bg-emerald-500/30 text-emerald-100'
                   : 'bg-[#e6f7ef] text-[#0b7a4b]'
@@ -507,7 +520,7 @@ export function ListingCard({
           )}
           {accountCategoryLabel && (
             <span
-              className={`rounded px-2.5 py-1 text-xs font-semibold ${
+              className={`inline-flex h-10 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-semibold ${
                 isManagedDark
                   ? 'bg-white/15 text-gray-100'
                   : 'bg-[#eceff4] text-[#556478]'
@@ -753,7 +766,7 @@ export function ListingCard({
               </strong>
             </p>
             {(onOpenDescription || onScheduleVisit || onVerifyListing) && (
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-2 sm:w-[404px] sm:max-w-full sm:flex-nowrap sm:justify-start">
+              <div className="pt-2 flex w-full flex-wrap items-center justify-center gap-2 sm:justify-start">
                 {onOpenDescription && (
                   <button
                     type="button"
@@ -853,7 +866,7 @@ export function ListingCard({
             >
               <img
                 src={resolvedSketchUrl}
-                alt={`Ilustración orientativa de habitación en ${listing.neighborhood}`}
+                alt={`Ilustración orientativa de ${listing.type.toLowerCase()} en ${listing.neighborhood}`}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />
@@ -890,7 +903,7 @@ export function ListingCard({
             Esta imagen es una ilustración creada. Para ver las fotografías
             originales reales, pulsa el botón para acceder al anuncio original
             publicado por el propietario. ¡Gracias y ánimo, que en breve
-            conseguirás tu habitación ideal!
+            conseguirás tu {listing.type.toLowerCase()} ideal!
           </p>
         </div>
       </div>
@@ -1065,24 +1078,24 @@ export function ListingCard({
 
       {/* Bottom contact area: left controls + right centered sent WhatsApp message column */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:justify-between sm:gap-5">
-        <div className="min-w-0 flex-1">
-          {/* Owner name above phone row — aligned to exact 404px button bar width on desktop */}
+        <div className="@container flex min-w-0 flex-1 flex-col">
+          {/* Owner name above phone row — aligned symmetrically with the left column width */}
           <div
             data-tour="listing-owner"
-            className="flex flex-col items-center space-y-2 text-[13px] sm:w-[404px] sm:max-w-full sm:items-stretch sm:space-y-2"
+            className="flex flex-col items-center space-y-2 text-[13px] sm:items-stretch sm:space-y-2"
           >
             <div
               data-tour="listing-owner-name"
               className={`flex flex-wrap items-center justify-center gap-1.5 sm:justify-start sm:gap-2.5 ${subtleTextClass}`}
             >
               <span
-                className={`font-bold sm:text-[17px] sm:leading-none sm:font-normal sm:tracking-tight sm:uppercase ${subtleTextClass}`}
+                className={`font-bold sm:text-[15px] sm:leading-none sm:font-normal sm:tracking-tight sm:uppercase @[440px]:text-[17px] ${subtleTextClass}`}
               >
                 <span className="sm:hidden">Propietario/a</span>
                 <span className="hidden sm:inline">PROPIETARIO/A:</span>
               </span>
               <span
-                className={`inline-flex items-center gap-1 font-bold sm:gap-2.5 sm:text-[26px] sm:leading-none sm:font-extrabold ${strongTextClass}`}
+                className={`inline-flex items-center gap-1 font-bold sm:gap-2 sm:text-[22px] sm:leading-none sm:font-extrabold @[440px]:text-[26px] ${strongTextClass}`}
               >
                 <OwnerGenderIcon gender={ownerGender} isDark={isManagedDark} />
                 <span>{ownerName}</span>
@@ -1102,9 +1115,9 @@ export function ListingCard({
               type="button"
               data-tour="listing-owner-phone"
               onClick={() => onOpenContact(listing)}
-              className="flex w-full flex-col items-center gap-1 text-center transition-opacity hover:opacity-85 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1 sm:text-left"
+              className="flex w-full flex-col items-center gap-1 text-center transition-opacity hover:opacity-85 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-x-3 sm:gap-y-1 sm:text-left"
             >
-              <span className="inline-flex items-center gap-2.5 sm:w-full sm:gap-2">
+              <span className="inline-flex items-center justify-center gap-2 sm:justify-start sm:gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0073b7] text-white sm:h-8 sm:w-8">
                   <Phone className="h-4 w-4 stroke-[2.2]" />
                 </span>
@@ -1115,7 +1128,7 @@ export function ListingCard({
                   <span className="hidden sm:inline">TELEFONO:</span>
                 </span>
                 <strong
-                  className={`whitespace-nowrap font-extrabold tracking-tight tabular-nums sm:flex-1 sm:text-right sm:text-[38px] sm:leading-none sm:tracking-[0.04em] ${
+                  className={`whitespace-nowrap text-[24px] font-extrabold tracking-tight tabular-nums sm:text-[28px] sm:leading-none @[440px]:text-[36px] @[440px]:tracking-[0.03em] ${
                     isManagedDark ? 'text-white' : 'text-[#06143d]'
                   }`}
                 >
@@ -1130,23 +1143,27 @@ export function ListingCard({
             </button>
           </div>
 
-          {/* Action row: CONTACTAR + CHATEAR equal-size buttons, then checkboxes below */}
+          {/* Action row: CONTACTAR + CHATEAR equal-width symmetric grid, then aligned checkboxes and 5 guides */}
           <div
             data-tour="listing-actions"
-            className="mt-3.5 flex flex-col gap-2.5 sm:mt-2.5 sm:w-[404px] sm:max-w-full sm:items-stretch"
+            className="mt-3.5 flex w-full flex-col gap-2.5 sm:mt-3 sm:flex-1 sm:items-stretch"
           >
-            <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+            <div
+              className={`grid w-full gap-2.5 sm:gap-3 ${
+                onOpenWhatsApp ? 'grid-cols-2' : 'grid-cols-1'
+              }`}
+            >
               {safeListingUrl && !requiresUpgrade ? (
                 <a
                   href={safeListingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-tour="listing-contact-btn"
-                  className={`inline-flex h-11 w-full max-w-[260px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#ff4d36] px-4 text-sm font-bold tracking-wide text-white transition-colors hover:bg-[#e63e28] sm:h-10 sm:w-[196px] sm:max-w-none ${
+                  className={`inline-flex h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[#ff4d36] px-3 text-[13px] font-bold tracking-wide text-white transition-colors hover:bg-[#e63e28] sm:h-10 sm:gap-2 sm:px-4 sm:text-sm ${
                     cardTheme === 'rejected' ? 'ring-2 ring-white/80' : ''
                   }`}
                 >
-                  <span>CONTACTAR</span>
+                  <span className="truncate">CONTACTAR</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </a>
               ) : (
@@ -1154,11 +1171,11 @@ export function ListingCard({
                   type="button"
                   data-tour="listing-contact-btn"
                   onClick={() => onOpenContact(listing)}
-                  className={`inline-flex h-11 w-full max-w-[260px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#ff4d36] px-4 text-sm font-bold tracking-wide text-white transition-colors hover:bg-[#e63e28] sm:h-10 sm:w-[196px] sm:max-w-none ${
+                  className={`inline-flex h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[#ff4d36] px-3 text-[13px] font-bold tracking-wide text-white transition-colors hover:bg-[#e63e28] sm:h-10 sm:gap-2 sm:px-4 sm:text-sm ${
                     cardTheme === 'rejected' ? 'ring-2 ring-white/80' : ''
                   }`}
                 >
-                  <span>CONTACTAR</span>
+                  <span className="truncate">CONTACTAR</span>
                   {safeListingUrl && (
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
@@ -1170,10 +1187,10 @@ export function ListingCard({
                   type="button"
                   data-tour="listing-chat-btn"
                   onClick={() => onOpenWhatsApp(listing)}
-                  className="inline-flex h-11 w-full max-w-[260px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 text-sm font-bold tracking-wide text-white transition-colors hover:bg-[#1fb858] sm:h-10 sm:w-[196px] sm:max-w-none"
+                  className="inline-flex h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-[13px] font-bold tracking-wide text-white transition-colors hover:bg-[#1fb858] sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
                 >
                   <WhatsAppIcon className="h-4 w-4 shrink-0" />
-                  <span>CHATEAR</span>
+                  <span className="truncate">CHATEAR</span>
                 </button>
               )}
             </div>
@@ -1201,11 +1218,11 @@ export function ListingCard({
 
             <div
               data-tour="listing-status-checks"
-              className={`mx-auto grid w-full max-w-[260px] grid-cols-[auto_auto] justify-between gap-x-3 gap-y-1.5 text-[13px] font-medium sm:mx-0 sm:flex sm:w-full sm:max-w-none sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-1.5 ${strongTextClass}`}
+              className={`grid w-full grid-cols-2 items-center gap-x-3 gap-y-1.5 text-[12.5px] font-medium @[400px]:grid-cols-[max-content_max-content_max-content] @[400px]:justify-between @[400px]:gap-x-4 @[400px]:text-[13px] ${strongTextClass}`}
             >
               <label
                 data-tour="listing-check-contacted"
-                className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 whitespace-nowrap select-none rounded px-1"
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 whitespace-nowrap select-none"
               >
                 <input
                   type="checkbox"
@@ -1304,9 +1321,9 @@ export function ListingCard({
 
             <div
               data-tour="listing-rental-guides"
-              className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2"
+              className="mt-1 grid w-full grid-cols-2 gap-2 sm:flex-1 sm:auto-rows-fr sm:gap-2.5"
             >
-              {RENTAL_GUIDES.map((guide: RentalGuide, index: number) => {
+              {tailoredGuides.map((guide: RentalGuide, index: number) => {
                 const Icon =
                   guide.id === 'anti-estafa'
                     ? ShieldAlert
@@ -1319,8 +1336,8 @@ export function ListingCard({
                     : Lightbulb;
                 const isUnlocked = showRentalGuides;
                 const isLastOdd =
-                  RENTAL_GUIDES.length % 2 === 1 &&
-                  index === RENTAL_GUIDES.length - 1;
+                  tailoredGuides.length % 2 === 1 &&
+                  index === tailoredGuides.length - 1;
                 const toneClass = !isUnlocked
                   ? isManagedDark
                     ? 'border-white/20 bg-white/5 text-white/85 hover:bg-white/15'
@@ -1343,8 +1360,8 @@ export function ListingCard({
                     data-tour={`listing-guide-${guide.id}`}
                     data-guide-locked={isUnlocked ? 'false' : 'true'}
                     onClick={() => handleOpenGuideButton(guide.id)}
-                    className={`group flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-center shadow-xs transition-colors ${
-                      isLastOdd ? 'sm:col-span-2' : ''
+                    className={`group flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center shadow-xs transition-colors sm:px-2.5 ${
+                      isLastOdd ? 'col-span-2' : ''
                     } ${toneClass}`}
                   >
                     <span className="inline-flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-extrabold tracking-wide opacity-95">
@@ -1371,7 +1388,7 @@ export function ListingCard({
                         </span>
                       )}
                     </span>
-                    <span className="text-[10.5px] font-extrabold leading-tight uppercase">
+                    <span className="text-[9.5px] font-extrabold leading-tight uppercase sm:text-[10.5px]">
                       {guide.buttonLabel}
                     </span>
                   </button>
@@ -1842,6 +1859,7 @@ export function ListingCard({
       <RentalGuideModal
         guideId={activeGuideId}
         locked={!showRentalGuides}
+        listingContext={guideContext}
         onChangeGuide={setActiveGuideId}
         onClose={() => setActiveGuideId(null)}
       />

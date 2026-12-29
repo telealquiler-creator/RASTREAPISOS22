@@ -124,8 +124,14 @@ import { PromoCountdownBar } from './components/PromoCountdownBar';
 import { ConfirmModal } from './components/ConfirmModal';
 import { GuidedTourModal } from './components/GuidedTourModal';
 import { RentalGuideModal } from './components/RentalGuideModal';
+import { LupaAssistant } from './components/LupaAssistant';
 import { SectionHelpButton } from './components/SectionHelpButton';
-import { RENTAL_GUIDES, type RentalGuideId } from './lib/rentalGuides';
+import type { LupaAction } from './lib/lupaAssistant';
+import {
+  RENTAL_GUIDES,
+  type GuideListingContext,
+  type RentalGuideId,
+} from './lib/rentalGuides';
 import {
   clearSavedTourState,
   loadSavedTourState,
@@ -535,6 +541,15 @@ export default function App() {
   const [promoAutoPrint, setPromoAutoPrint] = useState(false);
   const [activeRentalGuideId, setActiveRentalGuideId] =
     useState<RentalGuideId | null>(null);
+  const [activeRentalGuideContext, setActiveRentalGuideContext] =
+    useState<GuideListingContext | null>(null);
+  const openRentalGuide = useCallback(
+    (guideId: RentalGuideId, context?: GuideListingContext | null) => {
+      setActiveRentalGuideContext(context ?? null);
+      setActiveRentalGuideId(guideId);
+    },
+    []
+  );
 
   // Admin preview toggle (starts in Cliente view as requested so admin can verify client UX)
   const [previewAsClient, setPreviewAsClient] = useState(true);
@@ -3852,6 +3867,86 @@ export default function App() {
     showToast({ message: 'Filtros restablecidos.' });
   };
 
+  const handleLupaExecuteAction = (action: LupaAction) => {
+    switch (action.type) {
+      case 'apply_filters': {
+        setDraftFilters((prev) => {
+          const base: FilterState = action.replaceLocations
+            ? { ...prev, provinces: [], cities: [], neighborhoods: [] }
+            : prev;
+          return { ...base, ...action.patch };
+        });
+        setAppliedFilters((prev) => {
+          const base: FilterState = action.replaceLocations
+            ? { ...prev, provinces: [], cities: [], neighborhoods: [] }
+            : prev;
+          const next = { ...base, ...action.patch };
+          if (accountData) {
+            updateAccountData((curr) => ({ ...curr, lastFilters: next }));
+          }
+          return next;
+        });
+        if (action.propertyTypes) {
+          const nextTypes = action.replacePropertyTypes
+            ? action.propertyTypes
+            : Array.from(new Set([...appliedPropertyTypes, ...action.propertyTypes]));
+          setDraftPropertyTypes(nextTypes);
+          setAppliedPropertyTypes(nextTypes);
+          try {
+            localStorage.setItem(
+              'rastreapisos_selected_types_v1',
+              JSON.stringify(nextTypes)
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+        setCurrentView('buscar');
+        setMobileFiltersOpen(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast({ message: `Lupita aplicó: ${action.label}` });
+        break;
+      }
+      case 'reset_filters': {
+        handleResetFilters();
+        setCurrentView('buscar');
+        setMobileFiltersOpen(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        break;
+      }
+      case 'set_sort': {
+        setSortBy(action.sortBy);
+        setCurrentView('buscar');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast({ message: `Orden aplicado: ${action.label}` });
+        break;
+      }
+      case 'open_guide': {
+        openRentalGuide(action.guideId, null);
+        break;
+      }
+      case 'navigate': {
+        setCurrentView(action.view);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        break;
+      }
+      case 'open_cart': {
+        setCartDrawerOpen(true);
+        break;
+      }
+      case 'open_tour': {
+        openTourFor('filtros', Boolean(action.fullMode));
+        break;
+      }
+      case 'open_filters_drawer': {
+        setCurrentView('buscar');
+        setDesktopFiltersVisible(true);
+        setMobileFiltersOpen(true);
+        break;
+      }
+    }
+  };
+
   const handleUpdateProfile = (
     profile: UserProfile,
     opts?: { previewMode?: 'admin' | 'client' }
@@ -4217,7 +4312,7 @@ export default function App() {
         unlockCredits={unlockCredits}
         creditsEnabled={creditsEnabled}
         onOpenCart={() => setCartDrawerOpen(true)}
-        onOpenRentalGuides={() => setActiveRentalGuideId('anti-estafa')}
+        onOpenRentalGuides={() => openRentalGuide('anti-estafa', null)}
         hasPremiumGuides={Boolean(
           accountData &&
             (effectiveIsAdmin ||
@@ -4883,8 +4978,8 @@ export default function App() {
                             (accountData.profile.plan === 'premium' &&
                               !previewAsFreemium))
                       )}
-                      onOpenRentalGuide={(id) => setActiveRentalGuideId(id)}
-                      onLockedGuideClick={(id) => setActiveRentalGuideId(id)}
+                      onOpenRentalGuide={(id, ctx) => openRentalGuide(id, ctx)}
+                      onLockedGuideClick={(id, ctx) => openRentalGuide(id, ctx)}
                       showBuyButton={
                         !accountData || isAdmin || isFreemiumRestricted
                       }
@@ -5030,8 +5125,8 @@ export default function App() {
               }}
               visitsByListingId={visitsByListingId}
               onScheduleVisit={handleOpenScheduleVisit}
-              onOpenRentalGuide={(id) => setActiveRentalGuideId(id)}
-              onLockedGuideClick={(id) => setActiveRentalGuideId(id)}
+              onOpenRentalGuide={(id, ctx) => openRentalGuide(id, ctx)}
+              onLockedGuideClick={(id, ctx) => openRentalGuide(id, ctx)}
               onAddListingToCart={handleAddListingToCart}
               onSelectAccessPass={handleSelectAccessPass}
               onCancelDeferredInvoice={handleRequestCancelDeferredInvoice}
@@ -5430,10 +5525,15 @@ export default function App() {
                 (accountData.profile.plan === 'premium' && !previewAsFreemium))
           )
         }
+        listingContext={activeRentalGuideContext}
         onChangeGuide={setActiveRentalGuideId}
-        onClose={() => setActiveRentalGuideId(null)}
+        onClose={() => {
+          setActiveRentalGuideId(null);
+          setActiveRentalGuideContext(null);
+        }}
         onUpgradeClick={() => {
           setActiveRentalGuideId(null);
+          setActiveRentalGuideContext(null);
           setCurrentView('tienda');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -5466,6 +5566,34 @@ export default function App() {
         }}
       />
 
+      {/* Floating comic magnifying glass assistant (Lupita) */}
+      <LupaAssistant
+        context={{
+          provinces,
+          cities,
+          neighborhoods,
+          totalListings: catalogListings.length,
+          filteredCount: visibleListings.length,
+        }}
+        hidden={
+          cartDrawerOpen ||
+          checkoutModalOpen ||
+          authModalOpen ||
+          upgradeModalOpen ||
+          Boolean(activeRentalGuideId) ||
+          Boolean(contactListing) ||
+          Boolean(whatsappListing) ||
+          Boolean(descriptionListing) ||
+          Boolean(promoInvoiceId) ||
+          Boolean(pendingCategoryConfirm) ||
+          Boolean(pendingDeferredCancel) ||
+          visitModalState.open ||
+          tourOpen ||
+          proofModalState.open
+        }
+        onExecuteAction={handleLupaExecuteAction}
+      />
+
       {/* Non-blocking Toast (moves away when the cart drawer is open) */}
       {toast && (
         <div
@@ -5483,7 +5611,7 @@ export default function App() {
               data-testid="toast-action-btn"
               onClick={() => {
                 if (toast.actionGuideId) {
-                  setActiveRentalGuideId(toast.actionGuideId);
+                  openRentalGuide(toast.actionGuideId, null);
                 } else if (toast.actionView) {
                   setCurrentView(toast.actionView);
                   window.scrollTo({ top: 0, behavior: 'smooth' });

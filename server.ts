@@ -5,6 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { GoogleGenAI } from '@google/genai';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -1271,6 +1272,173 @@ async function startServer() {
           ? err.message
           : 'No se pudo descargar el listado desde la URL indicada.';
       res.status(400).json({ ok: false, error: message });
+    }
+  });
+
+  const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const geminiClient = geminiApiKey
+    ? new GoogleGenAI({
+        apiKey: geminiApiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      })
+    : null;
+
+  app.post('/api/assistant', async (req: Request, res: Response) => {
+    const message =
+      typeof req.body?.message === 'string'
+        ? req.body.message.trim().slice(0, 600)
+        : '';
+    if (!message) {
+      res.status(400).json({
+        ok: false,
+        error: 'Escribe o dicta una pregunta para que Lupita te responda.',
+      });
+      return;
+    }
+
+    if (!geminiClient) {
+      res.status(503).json({
+        ok: false,
+        error:
+          'El chat libre con IA no está disponible ahora mismo porque falta la clave del servicio en Settings > Secrets. Los filtros por voz/texto, guías y dudas rápidas siguen funcionando.',
+      });
+      return;
+    }
+
+    const rawHistory: unknown[] = Array.isArray(req.body?.history)
+      ? req.body.history
+      : [];
+    const safeHistory = rawHistory
+      .slice(-6)
+      .filter(
+        (m: unknown): m is { role: 'user' | 'assistant'; text: string } =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          ((m as { role?: string }).role === 'user' ||
+            (m as { role?: string }).role === 'assistant') &&
+          typeof (m as { text?: unknown }).text === 'string'
+      )
+      .map((m: { role: 'user' | 'assistant'; text: string }) => ({
+        role: m.role,
+        text: m.text.trim().slice(0, 400),
+      }));
+
+    const ctxObj =
+      req.body?.context && typeof req.body.context === 'object'
+        ? (req.body.context as {
+            totalListings?: unknown;
+            filteredCount?: unknown;
+            neighborhoods?: unknown;
+          })
+        : {};
+    const totalListings = Number.isFinite(Number(ctxObj.totalListings))
+      ? Math.max(0, Math.round(Number(ctxObj.totalListings)))
+      : 0;
+    const filteredCount = Number.isFinite(Number(ctxObj.filteredCount))
+      ? Math.max(0, Math.round(Number(ctxObj.filteredCount)))
+      : 0;
+    const sampleNeighborhoods = Array.isArray(ctxObj.neighborhoods)
+      ? ctxObj.neighborhoods
+          .filter((x: unknown): x is string => typeof x === 'string')
+          .slice(0, 20)
+          .join(', ')
+      : '';
+
+    const historyText = safeHistory
+      .map(
+        (h: { role: 'user' | 'assistant'; text: string }) =>
+          `${h.role === 'user' ? 'Usuario' : 'Lupita'}: ${h.text}`
+      )
+      .join('\n');
+
+    const promptInput = historyText
+      ? `Historial reciente:\n${historyText}\n\nPregunta actual del usuario: ${message}`
+      : message;
+
+    const systemInstruction = `Eres "Lupita", la simpática lupa en dibujo animado de RastreaPisos (buscador español de alquileres solo de particulares).
+Responde siempre en español natural, cercano y muy breve (máximo 3 frases cortas).
+Ayuda al usuario con dudas de alquiler, consejos prácticos, cómo usar filtros, qué significan los colores de precio (verde barato, azul en la media, naranja caro), cómo contactar por WhatsApp o qué incluyen las 5 guías Premium (anti-estafa, documentos, encontrar habitación, motivos de rechazo y cuánto hay que ganar).
+Todos los pases de RastreaPisos son de pago único sin renovaciones automáticas.
+Contexto actual: ${filteredCount} anuncios visibles de ${totalListings} totales.${sampleNeighborhoods ? ` Barrios disponibles: ${sampleNeighborhoods}.` : ''}
+Si además encaja abrir una guía o vista concreta, puedes sugerir un actionHint válido.`;
+
+    try {
+      const interaction = await geminiClient.interactions.create({
+        model: 'gemini-helium',
+        input: promptInput,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              reply: {
+                type: 'string',
+                description: 'Respuesta breve y amable en español (máximo 3 frases).',
+              },
+              actionHint: {
+                type: 'string',
+                enum: [
+                  'none',
+                  'open_tour',
+                  'open_cart',
+                  'open_filters',
+                  'go_tienda',
+                  'go_visitas',
+                  'guide_anti_estafa',
+                  'guide_documentos',
+                  'guide_encontrar_habitacion',
+                  'guide_motivos_rechazo',
+                  'guide_cuanto_ganar',
+                ],
+              },
+            },
+            required: ['reply', 'actionHint'],
+          },
+        },
+      });
+
+      const rawJson = (interaction.output_text || '').trim();
+      let reply = '¡Perdona! No te entendí bien. Prueba a pedírmelo de otra forma.';
+      let actionHint = 'none';
+      if (rawJson) {
+        try {
+          const parsed = JSON.parse(rawJson) as {
+            reply?: unknown;
+            actionHint?: unknown;
+          };
+          if (typeof parsed.reply === 'string' && parsed.reply.trim()) {
+            reply = parsed.reply.trim().slice(0, 700);
+          }
+          if (typeof parsed.actionHint === 'string') {
+            actionHint = parsed.actionHint;
+          }
+        } catch {
+          reply = rawJson.slice(0, 700);
+        }
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, reply, actionHint });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : '';
+      const status = /RESOURCE_EXHAUSTED|429/i.test(errMsg)
+        ? 429
+        : /PERMISSION_DENIED|API_KEY_INVALID|403/i.test(errMsg)
+        ? 403
+        : 502;
+      res.status(status).json({
+        ok: false,
+        error:
+          status === 429
+            ? 'Ahora mismo hay demasiadas consultas seguidas. Inténtalo en unos segundos o usa los filtros rápidos.'
+            : status === 403
+            ? 'No se pudo autenticar el servicio de IA. Revisa la clave en Settings > Secrets.'
+            : 'No pude conectar con el asistente ahora mismo. Los filtros, guías y dudas rápidas siguen funcionando.',
+      });
     }
   });
 

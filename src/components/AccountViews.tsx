@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { requestPasswordReset, translateAuthError } from '../lib/auth';
-import type { RentalGuideId } from '../lib/rentalGuides';
+import type { GuideListingContext, RentalGuideId } from '../lib/rentalGuides';
 import { ProfilePremiumGuidesPanel } from './ProfilePremiumGuidesPanel';
 import {
   AppView,
@@ -119,8 +119,8 @@ interface AccountViewsProps {
   onLockedVerificationClick?: (listing: PropertyListing) => void;
   visitsByListingId?: Record<string, ScheduledVisit>;
   onScheduleVisit?: (listing: PropertyListing) => void;
-  onOpenRentalGuide?: (guideId: RentalGuideId) => void;
-  onLockedGuideClick?: (guideId: RentalGuideId) => void;
+  onOpenRentalGuide?: (guideId: RentalGuideId, context?: GuideListingContext) => void;
+  onLockedGuideClick?: (guideId: RentalGuideId, context?: GuideListingContext) => void;
   onAddListingToCart?: (listing: PropertyListing) => void;
   onSelectAccessPass?: (productId: AccessPassProductId) => void;
   onCancelDeferredInvoice?: (invoiceId: string) => void;
